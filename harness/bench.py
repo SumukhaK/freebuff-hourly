@@ -393,15 +393,19 @@ def main():
     sh(f"cmd appops set {PKG} RUN_ANY_IN_BACKGROUND allow")
     finish(sc)
 
-    # P6 Exact-alarm permission revoked
+    # P6 Exact-alarm permission revoked.
+    # Android allows exact alarms for apps on the power allowlist even when the
+    # SCHEDULE_EXACT_ALARM app-op is ignored, so the allowlist entry must go too.
     prep_ok = ensure_fresh()
     sc = begin("P6", "recovery", 1.0, loss=True)
     sc["prep"] = prep_ok
     sc["event"] = obs.mark("stop_event", profile="P6")
+    sh(f"dumpsys deviceidle whitelist -{PKG}")
     sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM ignore")
     time.sleep(130)
     sc["loss_end"] = obs.mark("loss_end", name="P6")
     sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM allow")
+    sh(f"dumpsys deviceidle whitelist +{PKG}")
     finish(sc)
 
     # P8 Simulated system update: new fingerprint + lost battery exemption

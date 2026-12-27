@@ -6,3 +6,7 @@ timestamp	commit	label	baseline	hypothesis	score	api34	api35	api36	api37	continu
 2026-12-27T13:45:00Z	87601246e067	baseline-B1-v2	B1	Baseline B1 (evaluator v2, superseded)	95.00	100.00	100.00	95.00	100.00	100.00	100.00	95.00	100.00	100.00	PASS	PROVISIONAL-EVAL-V2
 2026-12-27T13:45:00Z	87601246e067	baseline-B2-v2	B2	Baseline B2 (evaluator v2, superseded)	99.07	99.07	99.09	99.10	99.13	100.00	100.00	100.00	100.00	90.96	PASS	PROVISIONAL-EVAL-V2
 2026-12-27T13:45:00Z	61e02ea54682	E1-single-source-v2	CURRENT	E1 H1+H4: one alarm-driven source (evaluator v2, superseded)	0.00	90.75	92.00	94.00	0.00	90.00	100.00	88.75	75.00	100.00	FAIL	REJECT
+2026-12-27T13:53:37Z	dd09388896c1	baseline-B0-v4	B0	Baseline B0 (evaluator v4; invalid: P6 did not revoke exact alarms for allowlisted app)	0.00	100.00	0.00	0.00	85.00	100.00	72.50	100.00	50.00	100.00	FAIL	PROVISIONAL-EVAL-V4-BUG
+2026-12-27T13:53:37Z	dd09388896c1	baseline-B1-v4	B1	Baseline B1 (evaluator v4; invalid: P6 did not revoke exact alarms for allowlisted app)	0.00	0.00	0.00	0.00	0.00	100.00	89.14	95.00	0.00	100.00	FAIL	PROVISIONAL-EVAL-V4-BUG
+2026-12-27T13:53:37Z	dd09388896c1	baseline-B2-v4	B2	Baseline B2 (evaluator v4; invalid: P6 did not revoke exact alarms for allowlisted app)	0.00	0.00	0.00	0.00	0.00	100.00	100.00	100.00	0.00	91.42	FAIL	PROVISIONAL-EVAL-V4-BUG
+2026-12-27T13:53:37Z	dd09388896c1	E1-single-source-v4	CURRENT	E1 H1+H4: one alarm-driven source (evaluator v4; invalid: P6 did not revoke exact alarms)	0.00	0.00	0.00	0.00	0.00	100.00	100.00	100.00	0.00	100.00	FAIL	PROVISIONAL-EVAL-V4-BUG

@@ -83,7 +83,7 @@ Execution order: P0, P1, P2, P3, P4, P5, P6, P8, P10 (35+), P11 (37), P7, P9.
 | P3 Rare bucket | temporary battery-whitelist removal (buckets do not apply to exempt apps) + `am set-standby-bucket pkg rare`, read back, then restore | continuity | 0.5 |
 | P4 Restricted bucket | temporary battery-whitelist removal + `am set-standby-bucket pkg restricted`, read back, then restore | continuity + detection + loss | 0.25 |
 | P5 Background restricted | `cmd appops set pkg RUN_ANY_IN_BACKGROUND ignore` | continuity + detection + loss | 0.25 |
-| P6 Exact-alarm revoked | `cmd appops set pkg SCHEDULE_EXACT_ALARM ignore` | recovery + loss | - |
+| P6 Exact-alarm revoked | remove battery allowlist, then `cmd appops set pkg SCHEDULE_EXACT_ALARM ignore` | recovery + loss | - |
 | P7 Reboot (after P11) | `adb reboot`, recovery from boot completion | recovery | - |
 | P8 Simulated update | prefs fingerprint -> `BENCH-SIMULATED-UPDATE`, drop battery exemption | detection + loss | - |
 | P9 Force stopped | `am force-stop pkg` (last, after reset) | detection only | - |

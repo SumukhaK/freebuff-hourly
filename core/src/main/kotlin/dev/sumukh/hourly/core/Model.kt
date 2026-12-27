@@ -53,6 +53,7 @@ data class Plan(
     val workIntervalMs: Long = 0L,
     val fgsAllowed: Boolean = false,
     val pushIntervalMs: Long = 0L,
+    val fgsLoopCheckin: Boolean = true,
     val reason: String = "",
 )
 

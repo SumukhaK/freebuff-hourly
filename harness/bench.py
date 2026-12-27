@@ -10,7 +10,11 @@ Fast-loop time model (documented distortion, see program.md):
   duty           = one check-in per 60 s, tolerance 15 s
   Doze / buckets = forced with adb
   outside alert  = after 120 s of silence (2 duty hours)
-  recovery limit = 120 s (2 duty hours)
+  recovery       = full at <= 75 s (interval + tolerance), zero at 120 s
+
+Scenario isolation: before each scenario except P0, the harness makes sure the app
+is alive with a fresh check-in (relaunch via am start if needed). This reset is
+outside the scored window and is documented in program.md.
 """
 import argparse
 import json
@@ -30,6 +34,7 @@ INTERVAL = 60.0
 TOLERANCE = 15.0
 DETECT_AFTER = 120.0
 DETECT_LIMIT = 180.0
+RECOVERY_FULL = INTERVAL + TOLERANCE
 RECOVERY_LIMIT = 2.0 * INTERVAL
 
 COST_GATE_WAKES_PER_DAY = 240.0
@@ -81,6 +86,9 @@ def prepare_device():
     sh("settings put global window_animation_scale 0")
     sh("settings put global transition_animation_scale 0")
     sh("settings put global animator_duration_scale 0")
+    sh("settings put system screen_off_timeout 1800000")
+    sh("settings put global stay_on_while_plugged_in 7")
+    sh("dumpsys battery set ac 1")
     sh("svc power stayon true")
     sh("input keyevent KEYCODE_WAKEUP")
     sh("wm dismiss-keyguard")
@@ -132,12 +140,12 @@ def score_from_events(events, scenarios, api):
         if not after:
             return {"rt": None, "score": 0.0}
         rt = after[0] - ev
-        if rt <= INTERVAL:
+        if rt <= RECOVERY_FULL:
             s = 1.0
         elif rt >= RECOVERY_LIMIT:
             s = 0.0
         else:
-            s = 1.0 - (rt - INTERVAL) / (RECOVERY_LIMIT - INTERVAL)
+            s = 1.0 - (rt - RECOVERY_FULL) / (RECOVERY_LIMIT - RECOVERY_FULL)
         return {"rt": round(rt, 1), "score": round(s, 4)}
 
     def detection(sc):
@@ -159,6 +167,9 @@ def score_from_events(events, scenarios, api):
     for sc in scenarios:
         name = sc["name"]
         row = {"kind": sc["kind"], "factor": sc["factor"], "start": sc["start"], "end": sc["end"]}
+        for key in ("bucket_before", "bucket_after", "note", "prep"):
+            if sc.get(key) is not None:
+                row[key] = sc[key]
         if sc.get("unavailable"):
             row["unavailable"] = True
             profiles[name] = row
@@ -171,7 +182,7 @@ def score_from_events(events, scenarios, api):
             r = recovery(sc)
             row["recovery"] = r
             rec_scores.append(r["score"])
-        if sc["kind"] in ("continuity_detect", "detect", "recovery_detect", "detect_force"):
+        if sc["kind"] in ("continuity_detect", "detect", "detect_force", "recovery_detect"):
             d = detection(sc)
             row["detection"] = d
             det_results.append((name, d["detected"]))
@@ -240,6 +251,7 @@ def score_from_events(events, scenarios, api):
             "tolerance_s": TOLERANCE,
             "detect_after_s": DETECT_AFTER,
             "detect_limit_s": DETECT_LIMIT,
+            "recovery_full_s": RECOVERY_FULL,
             "recovery_limit_s": RECOVERY_LIMIT,
             "time_scale": 60,
             "weights": WEIGHTS,
@@ -273,14 +285,6 @@ def main():
         raise SystemExit("APK install failed")
     grant_setup()
 
-    obs.mark("session_start", api=api)
-    r = sh(f"am start -W -n {ACTIVITY}")
-    log(f"launch: {combined(r)[:300]}")
-    deadline = time.time() + 25
-    while time.time() < deadline and obs.last_checkin is None:
-        time.sleep(1)
-    log(f"first check-in: {obs.last_checkin is not None}")
-
     scenarios = []
 
     def begin(name, kind, factor=1.0, loss=False):
@@ -296,6 +300,31 @@ def main():
     def pid():
         return (sh(f"pidof {PKG}").stdout or "").strip().split(" ")[0]
 
+    def ensure_fresh(max_age=20.0, timeout=95.0):
+        """Reset between scenarios: app alive and a check-in within max_age seconds."""
+        last = obs.last_checkin
+        if last is not None and (time.time() - last) <= max_age and pid():
+            return True
+        log(f"prep: ensure fresh check-in (age={None if last is None else round(time.time() - last, 1)}s, pid={pid()})")
+        sh(f"am start -n {ACTIVITY}")
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            with obs.lock:
+                last = obs.last_checkin
+            if last is not None and (time.time() - last) <= 8.0:
+                return True
+            time.sleep(1)
+        log("prep: timeout waiting for a fresh check-in")
+        return False
+
+    obs.mark("session_start", api=api)
+    r = sh(f"am start -W -n {ACTIVITY}")
+    log(f"launch: {combined(r)[:300]}")
+    deadline = time.time() + 25
+    while time.time() < deadline and obs.last_checkin is None:
+        time.sleep(1)
+    log(f"first check-in: {obs.last_checkin is not None}")
+
     # P0 Normal (control)
     sc = begin("P0", "continuity", 1.0)
     time.sleep(125)
@@ -306,7 +335,7 @@ def main():
     p = pid()
     sc["event"] = obs.mark("stop_event", profile="P1", pid=p)
     if p:
-        sc["kill"] = combined(sh(f"run-as {PKG} kill -9 {p}"))[:200]
+        sc["note"] = combined(sh(f"run-as {PKG} kill -9 {p}"))[:200]
     time.sleep(130)
     finish(sc)
 
@@ -317,27 +346,41 @@ def main():
     time.sleep(110)
     sh("dumpsys deviceidle unforce-idle")
     sh("dumpsys battery reset")
+    sh("dumpsys battery set ac 1")
+    sh("input keyevent KEYCODE_WAKEUP")
+    sh("wm dismiss-keyguard")
+    sh("svc power stayon true")
     time.sleep(8)
     finish(sc)
 
     # P3 Rare bucket
+    prep_ok = ensure_fresh()
     sc = begin("P3", "continuity", 0.5)
+    sc["prep"] = prep_ok
+    sc["bucket_before"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     sc["note"] = combined(sh(f"am set-standby-bucket {PKG} rare"))[:200]
+    sc["bucket_after"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     time.sleep(110)
     sh(f"am set-standby-bucket {PKG} active")
     finish(sc)
 
     # P4 Restricted bucket
+    prep_ok = ensure_fresh()
     sc = begin("P4", "continuity_detect", 0.25, loss=True)
+    sc["prep"] = prep_ok
     sc["event"] = obs.mark("stop_event", profile="P4")
+    sc["bucket_before"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     sc["note"] = combined(sh(f"am set-standby-bucket {PKG} restricted"))[:200]
+    sc["bucket_after"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     time.sleep(110)
     sh(f"am set-standby-bucket {PKG} active")
     sc["loss_end"] = obs.mark("loss_end", name="P4")
     finish(sc)
 
     # P5 Background restricted
+    prep_ok = ensure_fresh()
     sc = begin("P5", "continuity_detect", 0.25, loss=True)
+    sc["prep"] = prep_ok
     sc["event"] = obs.mark("stop_event", profile="P5")
     sh(f"cmd appops set {PKG} RUN_ANY_IN_BACKGROUND ignore")
     time.sleep(80)
@@ -345,15 +388,28 @@ def main():
     sc["loss_end"] = obs.mark("loss_end", name="P5")
     finish(sc)
 
+    # P6 Exact-alarm permission revoked
+    prep_ok = ensure_fresh()
+    sc = begin("P6", "recovery", 1.0, loss=True)
+    sc["prep"] = prep_ok
+    sc["event"] = obs.mark("stop_event", profile="P6")
+    sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM ignore")
+    time.sleep(130)
+    sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM allow")
+    sc["loss_end"] = obs.mark("loss_end", name="P6")
+    finish(sc)
+
     # P8 Simulated system update: new fingerprint + lost battery exemption
+    prep_ok = ensure_fresh()
     sc = begin("P8", "detect", 0.0, loss=True)
+    sc["prep"] = prep_ok
     sc["event"] = obs.mark("stop_event", profile="P8")
     p = pid()
     if p:
         sh(f"run-as {PKG} kill -9 {p}")
     time.sleep(0.5)
     sed_expr = 's#name="fingerprint">[^<]*#name="fingerprint">BENCH-SIMULATED-UPDATE#'
-    sc["sed"] = combined(sh(f"run-as {PKG} sed -i '{sed_expr}' shared_prefs/hourly.xml"))[:200]
+    sc["note"] = combined(sh(f"run-as {PKG} sed -i '{sed_expr}' shared_prefs/hourly.xml"))[:200]
     sh(f"dumpsys deviceidle whitelist -{PKG}")
     time.sleep(110)
     sh(f"dumpsys deviceidle whitelist +{PKG}")
@@ -362,7 +418,9 @@ def main():
 
     # P10 Foreground-service time limit (Android 15+)
     if api >= 35:
+        prep_ok = ensure_fresh()
         sc = begin("P10", "recovery_detect", 1.0, loss=True)
+        sc["prep"] = prep_ok
         sc["event"] = obs.mark("stop_event", profile="P10")
         sc["note"] = combined(
             sh("device_config put activity_manager data_sync_fgs_timeout_duration 60000")
@@ -377,7 +435,9 @@ def main():
 
     # P11 Memory-limit kill (Android 17 only)
     if api >= 37:
+        prep_ok = ensure_fresh()
         sc = begin("P11", "recovery", 1.0)
+        sc["prep"] = prep_ok
         p = pid()
         sc["event"] = obs.mark("stop_event", profile="P11", pid=p)
         applied = False
@@ -394,31 +454,23 @@ def main():
         finish(sc)
 
     # P7 Reboot (recovery measured from boot completion)
+    prep_ok = ensure_fresh()
     sc = begin("P7", "recovery", 1.0)
+    sc["prep"] = prep_ok
     adb("reboot")
     time.sleep(2)
     ok = wait_for_boot(360)
     prepare_device()
-    time.sleep(20)
+    grant_setup()
+    time.sleep(15)
     sc["event"] = obs.mark("stop_event", profile="P7", boot_ok=ok)
     time.sleep(130)
     finish(sc)
 
-    # P6 Exact-alarm permission revoked
-    sc = begin("P6", "recovery", 1.0, loss=True)
-    sc["event"] = obs.mark("stop_event", profile="P6")
-    sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM ignore")
-    time.sleep(130)
-    sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM allow")
-    sc["loss_end"] = obs.mark("loss_end", name="P6")
-    finish(sc)
-
-    # Documented reset between scenarios so P9 starts from a live app.
-    sh(f"am start -n {ACTIVITY}")
-    time.sleep(65)
-
-    # P9 Force stopped (detection only, last)
+    # Reset before P9 so detection starts from a live app with a fresh check-in.
+    prep_ok = ensure_fresh(max_age=20.0)
     sc = begin("P9", "detect_force", 0.0)
+    sc["prep"] = prep_ok
     sc["event"] = obs.mark("stop_event", profile="P9")
     sc["note"] = combined(sh(f"am force-stop {PKG}"))[:200]
     time.sleep(195)

@@ -19,6 +19,10 @@ import dev.sumukh.hourly.core.VersionRules
 object Engine {
     private const val TAG = "Hourly"
 
+    /** Whether the foreground-service loop does periodic check-ins (set from the latest plan). */
+    @Volatile
+    var fgsLoopCheckin: Boolean = true
+
     @Synchronized
     fun wake(context: Context, source: String, fromBoot: Boolean = false) {
         val app = context.applicationContext
@@ -70,10 +74,12 @@ object Engine {
     }
 
     private fun applyPlan(app: Context, store: StateStore, plan: Plan, fromBoot: Boolean) {
+        fgsLoopCheckin = plan.fgsLoopCheckin
         val wantFgs = !fromBoot && plan.fgsAllowed && Layer.FOREGROUND_SERVICE in plan.layers
         if (wantFgs) {
             if (!HourlyService.isRunning) startFgs(app)
-        } else if (HourlyService.isRunning) {
+        } else if (HourlyService.isRunning && !fromBoot) {
+            // A boot broadcast must not stop a foreground service the user already started.
             HourlyService.stop(app)
         }
 

@@ -56,7 +56,7 @@ class HourlyService : Service() {
                     break
                 }
                 if (!looping) break
-                Engine.wake(applicationContext, "fgs")
+                if (Engine.fgsLoopCheckin) Engine.wake(applicationContext, "fgs")
             }
         }.also {
             it.isDaemon = true

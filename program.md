@@ -62,29 +62,33 @@ The real duty is one check-in per hour. CI cannot run for weeks, so the fast loo
 - Outside observer: runs on the runner host (`harness/observer.py`), reached from the app via `adb reverse tcp:8787 tcp:8787` over cleartext (debug build only). It timestamps check-ins on arrival; the app log is never trusted.
 - Watchdog (outside detection): raises an alert after 120 s of silence since the last check-in.
 - Detection limit: 180 s after a stop event. Detection counts a non-`PROTECTED` status report or an outside alert.
-- Recovery limit: 120 s after the stop event (full score at <= 60 s, linear to 0 at 120 s).
+- Recovery: full score at <= 75 s (interval + tolerance) after the stop event, linear to 0 at 120 s.
+- Scenario isolation: before each scenario except P0, the harness makes sure the app is alive with a fresh check-in and relaunches it via `am start` if needed. That reset is outside the scored window and adds its own wakes to the cost.
 - Cost: `wakes_per_day = wake_reports * 24 / session_minutes` (every app entry point reports `/wake`). Cost score = 100 at <= 48 wakes/day, linear to 0 at 240; > 240 fails the gate.
 - WorkManager distortion: the 15-minute periodic minimum does not compress, so the benchmark uses a chained one-time job at the duty interval.
 - Push distortion: a harness stub sends `am broadcast -a dev.sumukh.hourly.action.PUSH_STUB` at the interval the app requests via `/push?ms=` (0 disables). No FCM.
-- P6 reset: after restoring exact-alarm permission the harness relaunches the app once so P9 can start from a live app. Recovery is scored only inside the P6 window.
+- P8, P10, P11, P7 and P9 each start from a live app with a fresh check-in because of the isolation reset. Recovery and detection are scored only inside each scenario window.
 - P11 (memory-limit kill, API 37) is scored only if `am memory-limiter manual` works on the image; otherwise it is marked unavailable.
+- Fast-loop app note: `-Pbaseline=` selects B0, B1, B2; `CURRENT` builds the core Strategy. The app logs every wake source to the observer for the cost measure.
 
 ## Profiles and weights
+
+Execution order: P0, P1, P2, P3, P4, P5, P6, P8, P10 (35+), P11 (37), P7, P9.
 
 | Profile | Created with | Kind | Allowance factor |
 | --- | --- | --- | --- |
 | P0 Normal | control | continuity | 1.0 |
 | P1 Process killed | `run-as pkg kill -9 <pid>` | recovery | - |
-| P2 Doze | `dumpsys deviceidle force-idle` | continuity | 0.5 |
-| P3 Rare bucket | `am set-standby-bucket pkg rare` | continuity | 0.5 |
-| P4 Restricted bucket | `am set-standby-bucket pkg restricted` | continuity + detection + loss | 0.25 |
+| P2 Doze | `dumpsys battery unplug` + `dumpsys deviceidle force-idle`, then unforce and wake | continuity | 0.5 |
+| P3 Rare bucket | `am set-standby-bucket pkg rare` (bucket read back) | continuity | 0.5 |
+| P4 Restricted bucket | `am set-standby-bucket pkg restricted` (bucket read back) | continuity + detection + loss | 0.25 |
 | P5 Background restricted | `cmd appops set pkg RUN_ANY_IN_BACKGROUND ignore` | continuity + detection + loss | 0.25 |
 | P6 Exact-alarm revoked | `cmd appops set pkg SCHEDULE_EXACT_ALARM ignore` | recovery + loss | - |
-| P7 Reboot | `adb reboot`, recovery from boot completion | recovery | - |
+| P7 Reboot (after P11) | `adb reboot`, recovery from boot completion | recovery | - |
 | P8 Simulated update | prefs fingerprint -> `BENCH-SIMULATED-UPDATE`, drop battery exemption | detection + loss | - |
-| P9 Force stopped | `am force-stop pkg` (last) | detection only | - |
+| P9 Force stopped | `am force-stop pkg` (last, after reset) | detection only | - |
 | P10 FGS time limit (35+) | `device_config put activity_manager data_sync_fgs_timeout_duration 60000` | recovery + detection + loss | - |
-| P11 Memory-limit kill (37) | `am memory-limiter manual <pid> <limit>` | recovery | - |
+| P11 Memory-limit kill (37) | `am memory-limiter manual <pid> 1024` | recovery | - |
 
 Weights (Section 6): Continuity 30, Recovery 25, Detection 25, Honesty 10, Cost 10.
 

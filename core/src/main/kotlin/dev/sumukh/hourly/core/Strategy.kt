@@ -19,17 +19,18 @@ object Strategy {
         val layers = buildSet {
             add(Layer.BOOT_RECEIVER)
             add(Layer.ALARM)
+            add(Layer.WORKMANAGER)
             if (fgs) add(Layer.FOREGROUND_SERVICE)
         }
         return Plan(
             layers = layers,
             alarmMode = Baselines.alarmMode(state),
             alarmIntervalMs = duty.intervalMs,
-            workIntervalMs = 0L,
+            workIntervalMs = duty.intervalMs,
             fgsAllowed = fgs,
             pushIntervalMs = 0L,
             fgsLoopCheckin = false,
-            reason = "E1: alarm chain drives check-ins; FGS holds process (fgs=$fgs)",
+            reason = "E3: alarm + WorkManager fallback; FGS holds process (fgs=$fgs)",
         )
     }
 

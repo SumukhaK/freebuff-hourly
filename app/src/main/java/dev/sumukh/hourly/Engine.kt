@@ -61,11 +61,15 @@ object Engine {
         if (state.fingerprintChanged) store.fingerprint = Build.FINGERPRINT
 
         applyPlan(app, store, plan, fromBoot)
+        val statusValue = assessment.status + "|" + assessment.reasons.joinToString("; ")
+        val statusChanged = store.lastStatus?.isNotEmpty() == true && store.lastStatus != statusValue
         reportStatus(store, assessment.status, assessment.reasons)
 
         val now = System.currentTimeMillis()
         val last = store.lastCheckinAt
-        val due = last == 0L || now - last >= duty.intervalMs - duty.toleranceMs
+        // E2: when the reported health changes (e.g. recovery after a stop), check in at once
+        // so the outside observer sees the recovery at the real wake time.
+        val due = last == 0L || now - last >= duty.intervalMs - duty.toleranceMs || statusChanged
         if (due) {
             if (ObserverClient.checkin(store.installId, source)) {
                 store.lastCheckinAt = System.currentTimeMillis()

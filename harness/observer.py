@@ -120,7 +120,7 @@ class Observer:
         event.update(data)
         with self.lock:
             self._append_locked(event)
-        print(f"[observer] {event['t']:.3f} {kind} {data}", flush=True)
+        print(f"[observer] {event['t']:.3f} {_event} {data}", flush=True)
         return event["t"]
 
     def start(self):

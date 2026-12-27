@@ -115,8 +115,8 @@ class Observer:
         with self.lock:
             self._append_locked({"t": time.time(), "type": "observer_error", "error": str(exc)})
 
-    def mark(self, kind, **data):
-        event = {"t": time.time(), "type": kind}
+    def mark(self, _event, **data):
+        event = {"t": time.time(), "type": _event}
         event.update(data)
         with self.lock:
             self._append_locked(event)

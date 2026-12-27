@@ -1,11 +1,24 @@
+# Secrets and local machine state: never commit
+.env
+.env.*
+*.env
+local.properties
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+serviceAccountKey*.json
+.freebuff/
+
+# Build output and caches
 .gradle/
 build/
 **/build/
-local.properties
+.kotlin/
+*.iml
+.idea/
+
+# Harness output and Python cache
 harness/out/
 __pycache__/
 *.pyc
-*.iml
-.idea/
-.freebuff/
-.kotlin/

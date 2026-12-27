@@ -3,7 +3,6 @@ package dev.sumukh.hourly
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -90,17 +89,10 @@ class HourlyService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val pi = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
             .setContentTitle("Hourly check-in")
             .setContentText("Keeping the hourly check-in")
-            .setContentIntent(pi)
             .setOngoing(true)
             .build()
     }

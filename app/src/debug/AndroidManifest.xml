@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Debug benchmark build only: the local observer runs on the harness host over loopback. -->
-    <application android:usesCleartextTraffic="true" />
-</manifest>

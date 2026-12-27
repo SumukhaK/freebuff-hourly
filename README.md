@@ -1,71 +1,67 @@
-# Hourly Check-in
+# Hourly Check-in SDK
 
-An Android auto-wakeup research project. The app keeps an hourly wake-up duty on
+A standalone Android library (`.aar`) that keeps an hourly wake-up duty on
 Android 14–17 (API 34–37) and reports truthfully when protection is lost.
+The library has **no UI activities**. A minimal sample host app is in `sample/`.
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
 
-## Benchmark results
+## Modules
 
-All numbers were measured by GitHub Actions on Android emulators
-(`google_apis;x86_64` for API 34–36, `aosp_atd;x86_64` for API 37) with the
-frozen evaluator v5. `SCORE = min(API 34, API 35, API 36, API 37)`.
-
-| Run | Change | SCORE | API 34 | API 35 | API 36 | API 37 | Gates |
-|---|---|---|---|---|---|---|---|
-| B0 | Foreground service (START_STICKY) + boot receiver | 85.00 | 100.00 | 87.50 | 93.75 | 85.00 | PASS |
-| B1 | B0 + WorkManager check | 93.75 | 100.00 | 100.00 | 93.75 | 94.44 | PASS |
-| B2 | 11-layer approach (FGS + alarm + WorkManager + push stub) | 96.88 | 99.06 | 99.25 | 99.10 | 96.88 | PASS |
-| E1 | Alarm chain as the single wake source; FGS holds process | 94.22 | 94.22 | 100.00 | 100.00 | 96.53 | PASS |
-| E2 | Check in at once when reported health changes | 93.75 | 100.00 | 93.75 | 100.00 | 100.00 | PASS |
-| E3 | Add chained WorkManager fallback at the duty interval | 95.91 | 100.00 | 100.00 | 95.91 | 97.51 | PASS |
-| E4 | E2 + E3 combined | 99.99 | 100.00 | 100.00 | 100.00 | 99.99 | PASS |
-| **E5** | **WorkManager fallback at 65 s (duty interval + 5 s)** | **100.00** | **100.00** | **100.00** | **100.00** | **100.00** | **PASS** |
-
-Evaluator weights: Continuity 30, Recovery 25, Detection 25, Honesty 10,
-Cost 10. Honesty and Cost (at most 240 wakes per day) are hard gates. A failed
-gate gives score 0 for that API.
-
-The full experiment log is in [results.tsv](results.tsv). The loop rules are in
-[program.md](program.md). The problem statement is in
-[auto-wakeup-problem-statement.md](auto-wakeup-problem-statement.md).
-
-## Architecture
-
-The project has two Gradle modules:
-
-- `core/` — pure Kotlin/JVM strategy logic. No Android framework types.
-  - `Strategy` — `plan()` picks wake sources for the current platform state.
-    `assess()` reports PROTECTED, DEGRADED, UNKNOWN or UNSUPPORTED.
-  - `Baselines` — fixed reference strategies B0, B1, B2.
+- `core/` — pure Kotlin/JVM strategy. No Android framework types.
+  - `Strategy` — `plan()` picks wake sources; `assess()` reports the truth.
+  - `Baselines` — reference strategies B0, B1, B2.
   - `VersionRules` — documented Android 14–17 behavior differences.
-  - `Model` — `PlatformState`, `Plan`, `Duty`, `Layer`, `Health`, and helpers.
-- `app/` — Android shell and benchmark instrumentation.
-  - `Engine` — one wake step: observe, plan, apply layers, report, check in.
-  - `PlatformProbe` — reads only documented public APIs.
-  - `AlarmScheduler` / `WorkScheduler` / `HourlyService` / `BootAndPushReceivers`
-    — the wake mechanisms the plan asks for.
-  - `ObserverClient` — sends check-ins and status to the local test observer.
+  - `Model` — `PlatformState`, `Plan`, `Duty`, `Layer`, `Health`.
+- `hourly-sdk/` — Android library (`com.android.library`), namespace
+  `dev.sumukh.hourly`. Wake mechanisms: alarm chain (exact when allowed, else
+  inexact while-idle), chained WorkManager fallback at the duty interval + 5 s,
+  boot receiver, and a dataSync foreground service (holds the process when
+  allowed). Public façade: `HourlyManager`.
+- `sample/` — minimal host app that starts and stops the library and shows
+  health.
 
-The evaluator and emulator harness live in `harness/`. They are frozen at
-evaluator v5.
+## Quick start
 
-## Usage
+Add the library module (or the release `.aar`) to your app, then:
 
-All builds and tests run on GitHub Actions. No local SDK, JDK or emulator is
-needed.
+```kotlin
+val manager = HourlyManager.get(context)
+manager.setObserverBaseUrl("http://127.0.0.1:8787") // your observer endpoint
+manager.start()
 
-1. Run the JVM contract tests and build the APK: start the
-   `benchmark` workflow (`.github/workflows/benchmark.yml`).
-2. To run one experiment: push a branch `autoresearch/<name>` and dispatch the
-   workflow on that branch with inputs `baseline`, `label`, and `hypothesis`.
-3. Read the aggregate artifact (`summary.txt`, `results-row.tsv`) and add the
-   row to `results.tsv` with status `KEEP`, `KEEP-PARTIAL` or `REJECT`.
+val health = manager.health() // PROTECTED, DEGRADED, UNKNOWN or UNSUPPORTED
+manager.stop()
+```
 
-## Android library (SDK)
+The library manifest declares the permissions and components it needs
+(`INTERNET`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`,
+`FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`).
+They merge into the host app manifest automatically.
 
-A standalone Android library (`.aar`) with a public manager façade and a sample
-host app is being prepared on the
-[`sdk` branch](https://github.com/SumukhaK/freebuff-hourly/tree/sdk).
+See [API_DOCS.md](API_DOCS.md) for the full class and method reference.
 
-See [API_DOCS.md](API_DOCS.md) for the class and method reference.
+## Build and test (GitHub Actions only)
+
+No local SDK, JDK or emulator is needed. The `sdk-ci` workflow
+(`.github/workflows/sdk-ci.yml`) runs on push to `sdk`:
+
+1. `gradle :core:test` — JVM unit tests.
+2. `gradle :hourly-sdk:assembleRelease` — builds
+   `hourly-sdk/build/outputs/aar/hourly-sdk-release.aar` and uploads it as an
+   artifact.
+
+## Measured result
+
+The strategy in this library comes from the research branch. On the frozen
+evaluator v5 (API 34, 35, 36, 37 emulators):
+
+| Run | SCORE | API 34 | API 35 | API 36 | API 37 | Gates |
+|---|---|---|---|---|---|---|
+| **E5** | **100.00** | **100.00** | **100.00** | **100.00** | **100.00** | **PASS** |
+
+SCORE = min across the four APIs. Honesty and Cost (at most 240 wakes per day)
+are hard gates. Wakes per day in E5: 43.0–45.3.
+
+The research history, harness and problem statement stay on the
+`autoresearch/main` branch and in the open PR to `main`.

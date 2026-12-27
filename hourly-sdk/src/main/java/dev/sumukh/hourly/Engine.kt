@@ -8,7 +8,6 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import dev.sumukh.hourly.core.AlarmMode
-import dev.sumukh.hourly.core.Assessment
 import dev.sumukh.hourly.core.Health
 import dev.sumukh.hourly.core.Layer
 import dev.sumukh.hourly.core.Plan
@@ -54,8 +53,7 @@ object Engine {
             return
         }
 
-        val plan = AppConfig.baseline?.let { dev.sumukh.hourly.core.Baselines.plan(it, state, duty) }
-            ?: Strategy.plan(state, duty)
+        val plan = Strategy.plan(state, duty)
 
         // Detect update-related changes on every wake, then store the new value.
         if (state.fingerprintChanged) store.fingerprint = Build.FINGERPRINT
@@ -67,7 +65,7 @@ object Engine {
 
         val now = System.currentTimeMillis()
         val last = store.lastCheckinAt
-        // E2: when the reported health changes (e.g. recovery after a stop), check in at once
+        // Check in at once when the reported health changes (for example recovery after a stop),
         // so the outside observer sees the recovery at the real wake time.
         val due = last == 0L || now - last >= duty.intervalMs - duty.toleranceMs || statusChanged
         if (due) {

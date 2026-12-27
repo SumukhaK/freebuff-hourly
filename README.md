@@ -63,5 +63,5 @@ evaluator v5 (API 34, 35, 36, 37 emulators):
 SCORE = min across the four APIs. Honesty and Cost (at most 240 wakes per day)
 are hard gates. Wakes per day in E5: 43.0–45.3.
 
-The research history, harness and problem statement stay on the
-`autoresearch/main` branch and in the open PR to `main`.
+The research app, harness, problem statement and experiment log are on the
+`main` branch of the repository.

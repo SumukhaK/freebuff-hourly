@@ -37,11 +37,14 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 9.6.0 --no-daemon --console=plain
+
       - name: JVM unit tests
-        run: gradle :core:test --no-daemon --console=plain
+        run: ./gradlew :core:test --no-daemon --console=plain
 
       - name: Build release AAR
-        run: gradle :hourly-sdk:assembleRelease --no-daemon --console=plain
+        run: ./gradlew :hourly-sdk:assembleRelease --no-daemon --console=plain
 
       - name: Upload AAR
         uses: actions/upload-artifact@v4

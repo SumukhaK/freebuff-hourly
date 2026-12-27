@@ -6,15 +6,31 @@ package dev.sumukh.hourly.core
  * The research loop changes this file (and helpers it adds in core/) only.
  * Tests in core/src/test and the harness are fixed and read-only.
  *
- * Initial state: the current strategy is the B2 baseline. Each experiment
- * should test one hypothesis (H1..H8 in the problem statement) with one change.
+ * Experiment E1 (H1 + H4): one periodic wake source.
+ * The alarm chain drives the check-ins. The foreground service only holds the
+ * process and the Doze-exempt context; it does not run a second check-in loop.
+ * WorkManager and push stub are dropped: in B2 they mostly duplicated the alarm.
  */
 object Strategy {
 
     /** Decide which wake sources to use, and how, for this platform state. */
     fun plan(state: PlatformState, duty: Duty): Plan {
-        // Experiment 0: start from B2.
-        return Baselines.b2(state, duty)
+        val fgs = Baselines.fgsAllowed(state)
+        val layers = buildSet {
+            add(Layer.BOOT_RECEIVER)
+            add(Layer.ALARM)
+            if (fgs) add(Layer.FOREGROUND_SERVICE)
+        }
+        return Plan(
+            layers = layers,
+            alarmMode = Baselines.alarmMode(state),
+            alarmIntervalMs = duty.intervalMs,
+            workIntervalMs = 0L,
+            fgsAllowed = fgs,
+            pushIntervalMs = 0L,
+            fgsLoopCheckin = false,
+            reason = "E1: alarm chain drives check-ins; FGS holds process (fgs=$fgs)",
+        )
     }
 
     /**

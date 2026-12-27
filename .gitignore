@@ -1,0 +1,11 @@
+.gradle/
+build/
+**/build/
+local.properties
+harness/out/
+__pycache__/
+*.pyc
+*.iml
+.idea/
+.freebuff/
+.kotlin/

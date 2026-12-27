@@ -14,9 +14,11 @@ class BootReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         val action = intent?.action
         val fromBoot = action == Intent.ACTION_BOOT_COMPLETED
-        // Pending alarms are gone after reboot; WorkManager work was rescheduled by the system.
-        AlarmScheduler.onFired(app)
-        WorkScheduler.reset(app)
+        // On a real reboot the system clears pending alarms; AlarmScheduler.ensure sees no
+        // pending intent and schedules a fresh one. Do not clear the stored alarm mode here:
+        // a late boot/time broadcast must not push the pending alarm forward.
+        // WorkManager restores its own jobs after reboot; reset only on BOOT_COMPLETED.
+        if (fromBoot) WorkScheduler.reset(app)
         val pending = goAsync()
         Thread {
             try {

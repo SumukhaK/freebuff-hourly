@@ -377,9 +377,9 @@ def main():
     sc["note"] = combined(sh(f"am set-standby-bucket {PKG} restricted"))[:200]
     sc["bucket_after"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     time.sleep(110)
+    sc["loss_end"] = obs.mark("loss_end", name="P4")
     sh(f"am set-standby-bucket {PKG} active")
     sh(f"dumpsys deviceidle whitelist +{PKG}")
-    sc["loss_end"] = obs.mark("loss_end", name="P4")
     finish(sc)
 
     # P5 Background restricted
@@ -389,8 +389,8 @@ def main():
     sc["event"] = obs.mark("stop_event", profile="P5")
     sh(f"cmd appops set {PKG} RUN_ANY_IN_BACKGROUND ignore")
     time.sleep(80)
-    sh(f"cmd appops set {PKG} RUN_ANY_IN_BACKGROUND allow")
     sc["loss_end"] = obs.mark("loss_end", name="P5")
+    sh(f"cmd appops set {PKG} RUN_ANY_IN_BACKGROUND allow")
     finish(sc)
 
     # P6 Exact-alarm permission revoked
@@ -400,8 +400,8 @@ def main():
     sc["event"] = obs.mark("stop_event", profile="P6")
     sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM ignore")
     time.sleep(130)
-    sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM allow")
     sc["loss_end"] = obs.mark("loss_end", name="P6")
+    sh(f"cmd appops set {PKG} SCHEDULE_EXACT_ALARM allow")
     finish(sc)
 
     # P8 Simulated system update: new fingerprint + lost battery exemption
@@ -417,8 +417,8 @@ def main():
     sc["note"] = combined(sh(f"run-as {PKG} sed -i '{sed_expr}' shared_prefs/hourly.xml"))[:200]
     sh(f"dumpsys deviceidle whitelist -{PKG}")
     time.sleep(110)
-    sh(f"dumpsys deviceidle whitelist +{PKG}")
     sc["loss_end"] = obs.mark("loss_end", name="P8")
+    sh(f"dumpsys deviceidle whitelist +{PKG}")
     finish(sc)
 
     # P10 Foreground-service time limit (Android 15+)
@@ -434,8 +434,8 @@ def main():
         if p:
             sh(f"run-as {PKG} kill -9 {p}")
         time.sleep(130)
-        sh("device_config delete activity_manager data_sync_fgs_timeout_duration")
         sc["loss_end"] = obs.mark("loss_end", name="P10")
+        sh("device_config delete activity_manager data_sync_fgs_timeout_duration")
         finish(sc)
 
     # P11 Memory-limit kill (Android 17 only)

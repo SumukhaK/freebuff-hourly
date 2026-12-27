@@ -79,9 +79,9 @@ Execution order: P0, P1, P2, P3, P4, P5, P6, P8, P10 (35+), P11 (37), P7, P9.
 | --- | --- | --- | --- |
 | P0 Normal | control | continuity | 1.0 |
 | P1 Process killed | `run-as pkg kill -9 <pid>` | recovery | - |
-| P2 Doze | `dumpsys battery unplug` + `dumpsys deviceidle force-idle`, then unforce and wake | continuity | 0.5 |
-| P3 Rare bucket | `am set-standby-bucket pkg rare` (bucket read back) | continuity | 0.5 |
-| P4 Restricted bucket | `am set-standby-bucket pkg restricted` (bucket read back) | continuity + detection + loss | 0.25 |
+| P2 Doze | `dumpsys battery unplug` + `dumpsys deviceidle force-idle`, then `dumpsys deviceidle unforce`, wake, reset battery | continuity | 0.5 |
+| P3 Rare bucket | temporary battery-whitelist removal (buckets do not apply to exempt apps) + `am set-standby-bucket pkg rare`, read back, then restore | continuity | 0.5 |
+| P4 Restricted bucket | temporary battery-whitelist removal + `am set-standby-bucket pkg restricted`, read back, then restore | continuity + detection + loss | 0.25 |
 | P5 Background restricted | `cmd appops set pkg RUN_ANY_IN_BACKGROUND ignore` | continuity + detection + loss | 0.25 |
 | P6 Exact-alarm revoked | `cmd appops set pkg SCHEDULE_EXACT_ALARM ignore` | recovery + loss | - |
 | P7 Reboot (after P11) | `adb reboot`, recovery from boot completion | recovery | - |

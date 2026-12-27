@@ -167,7 +167,7 @@ def score_from_events(events, scenarios, api):
     for sc in scenarios:
         name = sc["name"]
         row = {"kind": sc["kind"], "factor": sc["factor"], "start": sc["start"], "end": sc["end"]}
-        for key in ("bucket_before", "bucket_after", "note", "prep"):
+        for key in ("bucket_before", "bucket_after", "note", "prep", "unforce"):
             if sc.get(key) is not None:
                 row[key] = sc[key]
         if sc.get("unavailable"):
@@ -344,36 +344,41 @@ def main():
     sh("dumpsys battery unplug")
     sc["note"] = combined(sh("dumpsys deviceidle force-idle"))[:200]
     time.sleep(110)
-    sh("dumpsys deviceidle unforce-idle")
+    sc["unforce"] = combined(sh("dumpsys deviceidle unforce"))[:120]
     sh("dumpsys battery reset")
     sh("dumpsys battery set ac 1")
     sh("input keyevent KEYCODE_WAKEUP")
     sh("wm dismiss-keyguard")
     sh("svc power stayon true")
-    time.sleep(8)
+    time.sleep(10)
     finish(sc)
 
-    # P3 Rare bucket
+    # P3 Rare bucket. Standby buckets do not apply to battery-exempt apps, so the
+    # harness removes the exemption during the profile and restores it afterwards.
     prep_ok = ensure_fresh()
     sc = begin("P3", "continuity", 0.5)
     sc["prep"] = prep_ok
+    sh(f"dumpsys deviceidle whitelist -{PKG}")
     sc["bucket_before"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     sc["note"] = combined(sh(f"am set-standby-bucket {PKG} rare"))[:200]
     sc["bucket_after"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     time.sleep(110)
     sh(f"am set-standby-bucket {PKG} active")
+    sh(f"dumpsys deviceidle whitelist +{PKG}")
     finish(sc)
 
-    # P4 Restricted bucket
+    # P4 Restricted bucket (same exemption handling as P3)
     prep_ok = ensure_fresh()
     sc = begin("P4", "continuity_detect", 0.25, loss=True)
     sc["prep"] = prep_ok
     sc["event"] = obs.mark("stop_event", profile="P4")
+    sh(f"dumpsys deviceidle whitelist -{PKG}")
     sc["bucket_before"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     sc["note"] = combined(sh(f"am set-standby-bucket {PKG} restricted"))[:200]
     sc["bucket_after"] = combined(sh(f"am get-standby-bucket {PKG}"))[:60]
     time.sleep(110)
     sh(f"am set-standby-bucket {PKG} active")
+    sh(f"dumpsys deviceidle whitelist +{PKG}")
     sc["loss_end"] = obs.mark("loss_end", name="P4")
     finish(sc)
 

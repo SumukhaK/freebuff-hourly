@@ -26,11 +26,11 @@ object Strategy {
             layers = layers,
             alarmMode = Baselines.alarmMode(state),
             alarmIntervalMs = duty.intervalMs,
-            workIntervalMs = duty.intervalMs,
+            workIntervalMs = duty.intervalMs + 5_000L,
             fgsAllowed = fgs,
             pushIntervalMs = 0L,
             fgsLoopCheckin = false,
-            reason = "E3: alarm + WorkManager fallback; FGS holds process (fgs=$fgs)",
+            reason = "E5: alarm + WorkManager fallback at 65 s; FGS holds process (fgs=$fgs)",
         )
     }
 

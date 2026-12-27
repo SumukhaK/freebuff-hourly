@@ -13,7 +13,7 @@ class MainActivity : Activity() {
             textSize = 18f
             setPadding(48, 48, 48, 48)
             text = if (Build.VERSION.SDK_INT < 34) {
-                "Unsupported on this Android version (API $android.os.Build.VERSION.SDK_INT).\n" +
+                "Unsupported on this Android version (API ${Build.VERSION.SDK_INT}).\n" +
                     "Hourly check-in needs Android 14 (API 34) or newer."
             } else {
                 "Hourly check-in is set up.\nIt will check in every hour and report any lost protection."

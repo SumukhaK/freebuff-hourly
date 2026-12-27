@@ -34,6 +34,7 @@ def main():
     ap.add_argument("--tsv", default="")
     args = ap.parse_args()
 
+    os.makedirs(args.dir, exist_ok=True)
     res = load_results(args.dir)
     missing = [a for a in APIS if a not in res]
 

@@ -38,7 +38,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
 
       - name: Install SDK platform 37 and build tools
         run: sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0"
@@ -104,7 +104,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
 
       - name: Download APK
         uses: actions/download-artifact@v4

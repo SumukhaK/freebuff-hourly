@@ -1,1 +1,4 @@
 timestamp	commit	label	baseline	hypothesis	score	api34	api35	api36	api37	continuity	recovery	detection	honesty	cost	gates	status
+2026-12-27T12:50:00Z	80ef0025a9dd	baseline-B0	B0	Baseline B0: FGS START_STICKY + boot receiver (provisional, pre-harness-fix)	30.00	83.16	30.00	31.25	81.12	35.00	8.16	60.00	100.00	100.00	PASS	PROVISIONAL
+2026-12-27T12:55:00Z	80ef0025a9dd	baseline-B1	B1	Baseline B1: B0 + WorkManager check (provisional, pre-harness-fix)	90.67	91.50	90.67	90.75	93.74	90.00	82.67	100.00	100.00	100.00	PASS	PROVISIONAL
+2026-12-27T13:00:00Z	80ef0025a9dd	baseline-B2	B2	Baseline B2: published 11-layer recovery without rule-breaking parts (provisional, pre-harness-fix)	96.16	99.78	96.82	96.88	96.16	98.35	92.71	100.00	100.00	98.34	PASS	PROVISIONAL
